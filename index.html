@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Арена — мій боєць</title>
 <!-- Перестраховка: скрипти лише свої й Telegram, запити лише на свою адресу, жодних сторонніх картинок чи шрифтів.
-     Навіть підмінений скрипт не зможе нікуди відправити дані. three.js лежить поруч (vendor/), версія 0.170.0, MIT. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+     Навіть підмінений скрипт не зможе нікуди відправити дані. three.js лежить поруч (vendor/), версія 0.170.0, MIT,
+     разом із GLTFLoader (vendor/addons/). blob: у connect-src — лише щоб розпакувати текстури з власного assets/fighter.glb. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script type="importmap">
@@ -177,6 +178,101 @@ function buildFighter(skin, colorHex) {
   fighter = { group, root, legs, upper, armL, armR, holder, bodyMat, legMat };
   setWeapon(weaponIdx);
 }
+// ------------------------------------------------------------------ боєць з Blender (assets/fighter.glb) — той самий, що в бою
+// Кольори, шапки й обличчя — як у грі (prototype/index.html, modelBody). Якщо модель не завантажилась — лишається боєць з примітивів.
+const MODEL_SCALE = 1.5, JACKET_GAIN = 3.2;
+const ATTACK_CLIP = { slash: 'Attack_slash', overhead: 'Attack', thrust: 'Attack_thrust' };
+let MODEL = null;
+function loadTex(url, base) {
+  return new Promise((res) => new THREE.TextureLoader().load(url, (t) => {
+    for (const k of ['colorSpace', 'flipY', 'magFilter', 'minFilter', 'wrapS', 'wrapT']) t[k] = base[k];
+    res(t);
+  }, undefined, () => res(null)));
+}
+async function loadModel() {
+  const { GLTFLoader } = await import('./vendor/addons/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync('assets/fighter.glb');
+  const sm = gltf.scene;
+  sm.scale.setScalar(MODEL_SCALE);
+  const plain = (m) => { const c = m.clone(); c.vertexColors = false; return c; };
+  const mats = {};
+  sm.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
+  const atlas = plain(mats.Character_MT), jacket = plain(mats['1_Jacket_MT'] || mats.Character_MT), pants = plain(mats['1_Pants_MT'] || mats.Character_MT);
+  const face = plain(mats.Face); face.transparent = false; face.alphaTest = 0.5;
+  const faces = {};
+  for (const n of ['idle', 'angry', 'smirk', 'happy']) faces[n] = await loadTex(`assets/faces/${n}.png`, face.map);
+  sm.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = o.material.name;
+    o.material = n === '1_Jacket_MT' ? jacket : n === '1_Pants_MT' ? pants : n === 'Face' ? face : atlas;
+    o.castShadow = true; o.frustumCulled = false;
+  });
+  const node = (n) => sm.getObjectByName(n);
+  scene.add(sm); sm.updateMatrixWorld(true);
+  sm.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.update(); });
+  const boxOf = (name) => new THREE.Box3().setFromObject(node(name));
+  // аксесуари й зброя — у системі координат гри (вперед +X), тому обгортка повернута: у моделі вперед +Z
+  const hb = boxOf('Head');
+  const accG = new THREE.Group(); accG.rotation.y = -Math.PI / 2; accG.position.set((hb.min.x + hb.max.x) / 2, hb.max.y, (hb.min.z + hb.max.z) / 2);
+  // ставимо у світових координатах (без масштабу моделі), потім чіпляємо до кісток — як у грі
+  scene.add(accG); accG.updateMatrixWorld(true); node('head').attach(accG);
+  const holder = new THREE.Group(); holder.rotation.y = -Math.PI / 2; boxOf('Hands_R').getCenter(holder.position);
+  scene.add(holder); holder.updateMatrixWorld(true); node('handR').attach(holder);
+  const mixer = new THREE.AnimationMixer(sm);
+  const clips = Object.fromEntries(gltf.animations.map((c) => {
+    c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
+    return [c.name, c];
+  }));
+  const idle = mixer.clipAction(clips.Idle); idle.play();
+  MODEL = { sm, atlas, jacket, pants, face, faces, accG, holder, mixer, clips, idle, attack: null, phase: 'idle', t: 0 };
+}
+// шапки скінів — як у грі: координати від верхівки голови, вперед +X
+const GEO = {
+  helmet: new THREE.BoxGeometry(0.5, 0.34, 0.5), plume: new THREE.BoxGeometry(0.4, 0.12, 0.06),
+  horn: new THREE.ConeGeometry(0.07, 0.34, 8), hat: new THREE.ConeGeometry(0.3, 0.62, 12), brim: new THREE.CylinderGeometry(0.44, 0.44, 0.04, 18),
+};
+let accMat = null;
+function applyLook(skin, colorHex) {
+  const M = MODEL, color = new THREE.Color(colorHex);
+  M.jacket.color.copy(color).multiplyScalar(JACKET_GAIN);
+  M.pants.color.copy(color).multiplyScalar(JACKET_GAIN * 0.5);
+  M.accG.clear();
+  if (accMat) accMat.dispose();
+  accMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
+  const acc = (geo, mat, x, y, z, sc) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(sc); m.castShadow = true; M.accG.add(m); return m; };
+  if (skin === 'knight') {
+    const h = acc(GEO.helmet, MAT.iron, 0, -0.12, 0, 1); h.scale.set(1.6, 0.85, 1.6);
+    acc(GEO.plume, accMat, -0.03, 0.06, 0, 1.3);
+  } else if (skin === 'barbarian') {
+    for (const sd of [-1, 1]) { const h = acc(GEO.horn, MAT.horn, 0.02, -0.12, sd * 0.36, 1.25); h.rotation.x = sd * 0.75; }
+  } else {
+    acc(GEO.brim, accMat, 0, -0.04, 0, 1.15);
+    const h = acc(GEO.hat, accMat, -0.02, 0.32, 0, 1.15); h.rotation.z = 0.15;
+  }
+  fighter = { holder: M.holder };
+  setWeapon(weaponIdx);
+}
+function setFace(name) { if (MODEL.faces[name]) MODEL.face.map = MODEL.faces[name]; }
+// цикл: стоїть в айдлі ~1.8 с, б'є кліпом під зброю, усміхається — і бере наступну зброю
+function animateModel(dt) {
+  const M = MODEL;
+  M.t += dt;
+  if (M.phase === 'idle' && M.t > 1.8) {
+    const clip = M.clips[ATTACK_CLIP[WEAPONS[weaponIdx].anim]] || M.clips.Attack;
+    const a = M.mixer.clipAction(clip);
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play();
+    a.crossFadeFrom(M.idle, 0.12, false);
+    M.attack = a; M.phase = 'attack'; M.t = 0; setFace('angry');
+  } else if (M.phase === 'attack' && M.t > M.attack.getClip().duration - 0.15) {
+    M.idle.reset(); M.idle.play(); M.idle.crossFadeFrom(M.attack, 0.2, false);
+    M.phase = 'after'; M.t = 0; setFace('smirk');
+  } else if (M.phase === 'after' && M.t > 0.7) {
+    M.attack.stop(); M.phase = 'idle'; M.t = 0; setFace('idle');
+    setWeapon((weaponIdx + 1) % WEAPONS.length); // після кожного удару — інша зброя
+  }
+  M.mixer.update(dt);
+}
+
 let weaponIdx = Math.floor(Math.random() * WEAPONS.length);
 function setWeapon(i) {
   weaponIdx = i;
@@ -223,7 +319,10 @@ let last = performance.now(), time = 0, lastCycle = 0;
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; time += dt;
   if (!dragging) { vel *= Math.exp(-3 * dt); yaw += (vel + 0.35) * dt; }
-  if (fighter) {
+  if (MODEL) {
+    MODEL.sm.rotation.y = yaw;
+    animateModel(dt);
+  } else if (fighter) {
     fighter.group.rotation.y = yaw;
     fighter.root.position.y = Math.sin(time * 2.2) * 0.015;
     fighter.armL.rotation.z = Math.sin(time * 1.6) * 0.08;
@@ -244,7 +343,8 @@ function renderPickers() {
 }
 function changed() { return state.skin !== initial.skin || state.color !== initial.color; }
 function update() {
-  buildFighter(state.skin, state.color);
+  if (MODEL) applyLook(state.skin, state.color);
+  else buildFighter(state.skin, state.color);
   renderPickers();
   if (inTelegram) {
     tg.MainButton.setText(changed() ? 'Зберегти' : 'Готово');
@@ -275,6 +375,12 @@ if (inTelegram) {
 resize();
 update();
 requestAnimationFrame(frame);
+// справжній боєць з гри: поки вантажиться — видно примітивного, потім підміняємо
+loadModel().then(() => {
+  if (fighter?.group) { scene.remove(fighter.group); fighter.bodyMat.dispose(); fighter.legMat.dispose(); }
+  yaw = 0.6; // модель дивиться в камеру (+Z) — трохи збоку, на три чверті
+  update();
+}).catch((e) => { console.warn('модель не завантажилась — лишається боєць з примітивів', e); });
 // відкрито з групи — поточний вигляд беремо з хмари Telegram (туди його записує «Зберегти»)
 if (inTelegram && !q.get('skin') && tg.isVersionAtLeast?.('6.9')) {
   tg.CloudStorage.getItem('look', (err, v) => {
