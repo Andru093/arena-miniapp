@@ -75,8 +75,12 @@ const WEAPONS = [
 ];
 
 const tg = window.Telegram?.WebApp;
+// у Telegram платформа відома; поза ним — 'unknown' (з кнопки під полем вводу initData буває порожнім, тож на нього не покладаємось)
+const insideTg = !!tg && tg.platform && tg.platform !== 'unknown';
+// відкрито з посилання (група, кнопка під відео) — sendData там не працює, зберігаємо через приватний чат з ботом
+const viaLink = !!(tg?.initDataUnsafe?.start_param || tg?.initDataUnsafe?.query_id || tg?.initDataUnsafe?.chat_instance);
 const haptic = () => { if (tg?.isVersionAtLeast?.('6.1')) tg.HapticFeedback.selectionChanged(); };
-const inTelegram = !!(tg && tg.initData);
+const inTelegram = insideTg;
 const q = new URLSearchParams(location.search);
 const state = {
   skin: SKINS.some((s) => s.id === q.get('skin')) ? q.get('skin') : 'knight',
@@ -248,8 +252,17 @@ function update() {
 }
 function save() {
   const data = JSON.stringify({ t: 'look', skin: state.skin, color: state.color });
-  if (inTelegram) tg.sendData(data); // бот отримає web_app_data, Mini App закриється
-  else $('debug').textContent = 'Поза Telegram. Бот отримав би: ' + data;
+  const bot = q.get('bot');
+  // запам'ятати вибір у хмарі Telegram — наступного разу Mini App відкриється з ним
+  try { if (tg?.isVersionAtLeast?.('6.9')) tg.CloudStorage.setItem('look', data); } catch {}
+  if (inTelegram && !viaLink) { tg.sendData(data); return; } // з кнопки в приватному чаті: бот отримає web_app_data
+  if (inTelegram && bot) {
+    // з групи: відкриваємо приватний чат з ботом із командою збереження — у групі нічого не з'являється
+    tg.openTelegramLink(`https://t.me/${bot}?start=look-${state.skin}-${state.color.slice(1)}`);
+    setTimeout(() => tg.close(), 300);
+    return;
+  }
+  $('debug').textContent = 'Поза Telegram. Бот отримав би: ' + data;
 }
 
 if (inTelegram) {
@@ -262,6 +275,13 @@ if (inTelegram) {
 resize();
 update();
 requestAnimationFrame(frame);
+// відкрито з групи — поточний вигляд беремо з хмари Telegram (туди його записує «Зберегти»)
+if (inTelegram && !q.get('skin') && tg.isVersionAtLeast?.('6.9')) {
+  tg.CloudStorage.getItem('look', (err, v) => {
+    if (err || !v) return;
+    try { const d = JSON.parse(v); if (SKINS.some((s) => s.id === d.skin) && COLORS.includes(d.color)) { state.skin = initial.skin = d.skin; state.color = initial.color = d.color; update(); } } catch {}
+  });
+}
 </script>
 </body>
 </html>
