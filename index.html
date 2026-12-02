@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Арена — мій боєць</title>
+<!-- Перестраховка: скрипти лише свої й Telegram, запити лише на свою адресу, жодних сторонніх картинок чи шрифтів.
+     Навіть підмінений скрипт не зможе нікуди відправити дані. three.js лежить поруч (vendor/), версія 0.170.0, MIT. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #17212b); --text: var(--tg-theme-text-color, #f5f5f5);
+    --hint: var(--tg-theme-hint-color, #8b98a5); --card: var(--tg-theme-secondary-bg-color, #232e3c);
+    --accent: var(--tg-theme-button-color, #5288c1); --accent-text: var(--tg-theme-button-text-color, #fff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 14px 90px; max-width: 520px; margin: 0 auto; user-select: none; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  .pts { font-size: 13px; color: var(--hint); text-align: right; }
+  .pts b { color: var(--text); }
+  #view { position: relative; height: 46vh; min-height: 260px; margin: 10px -14px 4px; touch-action: none; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #hint { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--hint); pointer-events: none; transition: opacity .6s; }
+  #weapon { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--hint); pointer-events: none; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--hint); margin: 14px 0 8px; font-weight: 600; }
+  .skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .skin { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; }
+  .skin .ic { font-size: 26px; line-height: 1.1; }
+  .skin .nm { font-size: 13px; margin-top: 2px; }
+  .skin.sel { border-color: var(--accent); }
+  .skin.locked { opacity: .45; }
+  .colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .sw { aspect-ratio: 1; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+  .sw.sel { border-color: var(--text); }
+  .note { font-size: 12px; color: var(--hint); margin-top: 14px; }
+  #saveFallback { display: none; position: fixed; left: 14px; right: 14px; bottom: 14px; max-width: 492px; margin: 0 auto; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: 600 16px system-ui; }
+  #debug { white-space: pre-wrap; font: 12px ui-monospace, monospace; color: var(--hint); margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">⚔️ Мій боєць</h1>
+  <div class="pts" id="pts"></div>
+</header>
+<div id="view"><div id="weapon"></div><div id="hint">Покрути бійця пальцем</div></div>
+<h2>Скін</h2>
+<div class="skins" id="skins"></div>
+<h2>Колір</h2>
+<div class="colors" id="colors"></div>
+<div class="note">Зброя й характер у кожному бою випадкові — тут лише вигляд. Скіни й колір нічого не змінюють у силі бійця.</div>
+<button id="saveFallback">Зберегти</button>
+<div id="debug"></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ------------------------------------------------------------------ дані
+// Скіни й палітра — ті самі, що знає бот (bot/look.mjs). cost — на майбутнє: скіни за очки.
+const SKINS = [
+  { id: 'knight', name: 'Лицар', icon: '🛡', cost: 0 },
+  { id: 'barbarian', name: 'Варвар', icon: '🪓', cost: 0 },
+  { id: 'mage', name: 'Маг', icon: '🧙', cost: 0 },
+];
+const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#f5d90a', '#99d52a', '#30a46c', '#12a594', '#05a2c2', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58'];
+const WEAPONS = [
+  { id: 'sword', name: 'Меч', anim: 'slash' }, { id: 'axe', name: 'Сокира', anim: 'overhead' },
+  { id: 'hammer', name: 'Молот', anim: 'overhead' }, { id: 'spear', name: 'Спис', anim: 'thrust' }, { id: 'trident', name: 'Тризуб', anim: 'thrust' },
+];
+
+const tg = window.Telegram?.WebApp;
+const haptic = () => { if (tg?.isVersionAtLeast?.('6.1')) tg.HapticFeedback.selectionChanged(); };
+const inTelegram = !!(tg && tg.initData);
+const q = new URLSearchParams(location.search);
+const state = {
+  skin: SKINS.some((s) => s.id === q.get('skin')) ? q.get('skin') : 'knight',
+  color: COLORS.includes('#' + (q.get('color') || '').replace('#', '')) ? '#' + q.get('color').replace('#', '') : COLORS[8],
+};
+const initial = { ...state };
+const $ = (id) => document.getElementById(id);
+// ім'я беремо з Telegram на самому пристрої — в адресі сторінки його немає, тож хостинг його не бачить
+const who = tg?.initDataUnsafe?.user?.first_name || q.get('name');
+if (who) $('title').textContent = '⚔️ ' + who;
+if (q.get('wp') || q.get('tp')) $('pts').innerHTML = `<b>${+q.get('wp') || 0}</b> очок цього тижня<br><b>${+q.get('tp') || 0}</b> усього`;
+
+// ------------------------------------------------------------------ сцена
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+camera.position.set(0, 1.6, 6.2);
+camera.lookAt(0, 0.85, 0);
+scene.add(new THREE.HemisphereLight(0xc4d6ff, 0x3b2c1c, 1.2));
+const sun = new THREE.DirectionalLight(0xfff0d4, 2.4);
+sun.position.set(3, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x88aaff, 1.0); rim.position.set(-4, 3, -3); scene.add(rim);
+
+const MAT = {
+  skin: new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xd9dee8, metalness: 0.75, roughness: 0.3 }),
+  iron: new THREE.MeshStandardMaterial({ color: 0x6d737e, metalness: 0.6, roughness: 0.45 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xe2b33c, metalness: 0.7, roughness: 0.35 }),
+  horn: new THREE.MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.7 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8a8577, roughness: 0.95 }),
+};
+// п'єдестал
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.3, 40), MAT.stone);
+ped.position.y = -0.15; ped.receiveShadow = true; scene.add(ped);
+const pedTop = new THREE.Mesh(new THREE.CircleGeometry(1.0, 40), new THREE.MeshStandardMaterial({ color: 0xc8a874, roughness: 0.95 }));
+pedTop.rotation.x = -Math.PI / 2; pedTop.position.y = 0.002; pedTop.receiveShadow = true; scene.add(pedTop);
+
+// ------------------------------------------------------------------ боєць (та сама будова, що в прототипі арени)
+function cylX(len, r, mat, x0) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); m.rotation.z = -Math.PI / 2; m.position.x = x0 + len / 2; m.castShadow = true; return m; }
+function coneX(len, r, mat, x, z = 0) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 12), mat); m.rotation.z = -Math.PI / 2; m.position.set(x, 0, z); m.castShadow = true; return m; }
+function boxAt(sx, sy, sz, mat, x, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.castShadow = true; return m; }
+function weaponMesh(key) {
+  const g = new THREE.Group();
+  if (key === 'spear') g.add(cylX(2.45, 0.035, MAT.wood, -0.6), coneX(0.32, 0.08, MAT.metal, 2.0));
+  if (key === 'sword') g.add(cylX(0.24, 0.04, MAT.dark, -0.12), boxAt(0.06, 0.08, 0.38, MAT.gold, 0.13), boxAt(1.05, 0.05, 0.13, MAT.metal, 0.68));
+  if (key === 'axe') g.add(cylX(1.15, 0.04, MAT.wood, -0.25), boxAt(0.3, 0.06, 0.44, MAT.metal, 0.74, 0, 0.13));
+  if (key === 'hammer') g.add(cylX(1.25, 0.045, MAT.wood, -0.3), boxAt(0.38, 0.38, 0.62, MAT.iron, 0.86));
+  if (key === 'trident') { g.add(cylX(2.05, 0.035, MAT.wood, -0.45), boxAt(0.05, 0.05, 0.4, MAT.gold, 1.6)); for (const z of [-0.18, 0, 0.18]) g.add(coneX(0.26, 0.045, MAT.gold, 1.74, z)); }
+  return g;
+}
+let fighter = null;
+function buildFighter(skin, colorHex) {
+  if (fighter) { scene.remove(fighter.group); fighter.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); fighter.bodyMat.dispose(); fighter.legMat.dispose(); }
+  const color = new THREE.Color(colorHex);
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
+  const legMat = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.5), roughness: 0.7 });
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const group = new THREE.Group(), root = new THREE.Group(); group.add(root);
+  const hips = new THREE.Group(); root.add(hips);
+  add(hips, new THREE.BoxGeometry(0.3, 0.2, 0.46), legMat, 0, 0.56, 0);
+  const legs = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0, 0.5, s * 0.12); hips.add(p); add(p, new THREE.CapsuleGeometry(0.095, 0.28, 3, 10), legMat, 0, -0.24, 0); return p; });
+  const upper = new THREE.Group(); upper.position.y = 0.62; root.add(upper);
+  add(upper, new THREE.CylinderGeometry(0.27, 0.25, 0.3, 18), bodyMat, 0, 0.15, 0);
+  const chest = new THREE.Group(); chest.position.y = 0.3; upper.add(chest);
+  add(chest, new THREE.CylinderGeometry(0.27, 0.27, 0.16, 18), bodyMat, 0, 0.08, 0);
+  add(chest, new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat, 0, 0.16, 0);
+  const head = new THREE.Group(); head.position.y = 0.4; chest.add(head);
+  add(head, new THREE.SphereGeometry(0.24, 20, 14), MAT.skin, 0, 0, 0);
+  add(head, new THREE.BoxGeometry(0.08, 0.07, 0.32), MAT.dark, 0.2, 0.03, 0);
+  if (skin === 'knight') {
+    add(head, new THREE.BoxGeometry(0.5, 0.34, 0.5), MAT.iron, 0, 0.08, 0);
+    add(head, new THREE.BoxGeometry(0.08, 0.07, 0.32), MAT.dark, 0.255, 0.06, 0);
+    add(head, new THREE.BoxGeometry(0.4, 0.12, 0.06), bodyMat, -0.02, 0.3, 0);
+  } else if (skin === 'barbarian') {
+    for (const s of [-1, 1]) { const h = add(head, new THREE.ConeGeometry(0.07, 0.34, 10), MAT.horn, 0.02, 0.2, s * 0.2); h.rotation.x = s * 0.7; }
+  } else {
+    add(head, new THREE.CylinderGeometry(0.44, 0.44, 0.04, 24), bodyMat, 0, 0.17, 0);
+    const h = add(head, new THREE.ConeGeometry(0.3, 0.62, 18), bodyMat, 0, 0.48, 0); h.rotation.z = 0.15;
+  }
+  const armL = new THREE.Group(); armL.position.set(0.04, 0.09, -0.335); chest.add(armL);
+  add(armL, new THREE.CapsuleGeometry(0.075, 0.28, 3, 10), bodyMat, 0, -0.2, 0);
+  add(armL, new THREE.SphereGeometry(0.09, 10, 8), MAT.skin, 0, -0.4, 0);
+  const armR = new THREE.Group(); armR.position.set(0.04, 0.09, 0.335); chest.add(armR);
+  add(armR, new THREE.SphereGeometry(0.09, 10, 8), MAT.skin, 0, 0, 0);
+  const holder = new THREE.Group(); armR.add(holder);
+  scene.add(group);
+  fighter = { group, root, legs, upper, armL, armR, holder, bodyMat, legMat };
+  setWeapon(weaponIdx);
+}
+let weaponIdx = Math.floor(Math.random() * WEAPONS.length);
+function setWeapon(i) {
+  weaponIdx = i;
+  fighter.holder.clear();
+  fighter.holder.add(weaponMesh(WEAPONS[i].id));
+  $('weapon').textContent = `у бою може дістатися: ${WEAPONS[i].name}`;
+}
+
+// пози руки (ті самі, що в бою): idle → замах → удар
+const POSE = {
+  slash: { idle: [0.35, 0.55, 0], wind: [-1.8, 0.45, 0], strike: [1.45, -0.1, 0.1] },
+  overhead: { idle: [0.25, 0.75, 0], wind: [0.1, 2.5, -0.1], strike: [0.15, -0.75, 0.15] },
+  thrust: { idle: [0.25, 0.15, 0], wind: [0.12, 0.12, -0.5], strike: [0.04, 0.02, 0.6] },
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+function poseArm(anim, t) {
+  // цикл 2.6 с: 1.6 с стоїть, 0.5 с замах, 0.1 с удар, 0.4 с повернення
+  const P = POSE[anim], c = t % 2.6;
+  let a = P.idle, b = P.idle, k = 0;
+  if (c > 1.6 && c <= 2.1) { a = P.idle; b = P.wind; k = ease((c - 1.6) / 0.5); }
+  else if (c > 2.1 && c <= 2.2) { a = P.wind; b = P.strike; k = (c - 2.1) / 0.1; }
+  else if (c > 2.2) { a = P.strike; b = P.idle; k = ease((c - 2.2) / 0.4); }
+  fighter.armR.rotation.y = lerp(a[0], b[0], k); fighter.armR.rotation.z = lerp(a[1], b[1], k); fighter.armR.position.x = 0.04 + lerp(a[2], b[2], k);
+  fighter.upper.rotation.y = fighter.armR.rotation.y * 0.25;
+  return c;
+}
+
+// ------------------------------------------------------------------ керування: крутити пальцем
+let yaw = -0.5, vel = 0, dragging = false, lastX = 0, touched = false;
+view.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; view.setPointerCapture(e.pointerId); if (!touched) { touched = true; $('hint').style.opacity = 0; } });
+view.addEventListener('pointermove', (e) => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; yaw += dx * 0.012; vel = dx * 0.012 * 60; });
+view.addEventListener('pointerup', () => { dragging = false; });
+view.addEventListener('pointercancel', () => { dragging = false; });
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+let last = performance.now(), time = 0, lastCycle = 0;
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; time += dt;
+  if (!dragging) { vel *= Math.exp(-3 * dt); yaw += (vel + 0.35) * dt; }
+  if (fighter) {
+    fighter.group.rotation.y = yaw;
+    fighter.root.position.y = Math.sin(time * 2.2) * 0.015;
+    fighter.armL.rotation.z = Math.sin(time * 1.6) * 0.08;
+    const c = poseArm(WEAPONS[weaponIdx].anim, time);
+    if (c < lastCycle) setWeapon((weaponIdx + 1) % WEAPONS.length); // після кожного удару — інша зброя
+    lastCycle = c;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ вибір
+function renderPickers() {
+  $('skins').innerHTML = SKINS.map((s) => `<div class="skin ${s.id === state.skin ? 'sel' : ''}" data-id="${s.id}"><div class="ic">${s.icon}</div><div class="nm">${s.name}</div></div>`).join('');
+  $('colors').innerHTML = COLORS.map((c) => `<div class="sw ${c === state.color ? 'sel' : ''}" data-c="${c}" style="background:${c}"></div>`).join('');
+  for (const el of document.querySelectorAll('.skin')) el.onclick = () => { state.skin = el.dataset.id; haptic(); update(); };
+  for (const el of document.querySelectorAll('.sw')) el.onclick = () => { state.color = el.dataset.c; haptic(); update(); };
+}
+function changed() { return state.skin !== initial.skin || state.color !== initial.color; }
+function update() {
+  buildFighter(state.skin, state.color);
+  renderPickers();
+  if (inTelegram) {
+    tg.MainButton.setText(changed() ? 'Зберегти' : 'Готово');
+  }
+}
+function save() {
+  const data = JSON.stringify({ t: 'look', skin: state.skin, color: state.color });
+  if (inTelegram) tg.sendData(data); // бот отримає web_app_data, Mini App закриється
+  else $('debug').textContent = 'Поза Telegram. Бот отримав би: ' + data;
+}
+
+if (inTelegram) {
+  tg.ready(); tg.expand();
+  tg.MainButton.setText('Готово'); tg.MainButton.show(); tg.MainButton.onClick(save);
+} else {
+  $('saveFallback').style.display = 'block';
+  $('saveFallback').onclick = save;
+}
+resize();
+update();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
