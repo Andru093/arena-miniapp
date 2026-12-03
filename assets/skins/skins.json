@@ -1,0 +1,68 @@
+{
+ "skins": [
+  {
+   "id": "knight",
+   "title": "Лицар",
+   "rarity": "free",
+   "cost": 0,
+   "order": 10,
+   "hides": [],
+   "file": "skins/knight.glb",
+   "icon": "skins/knight.png"
+  },
+  {
+   "id": "barbarian",
+   "title": "Варвар",
+   "rarity": "free",
+   "cost": 0,
+   "order": 20,
+   "hides": [],
+   "file": "skins/barbarian.glb",
+   "icon": "skins/barbarian.png"
+  },
+  {
+   "id": "mage",
+   "title": "Маг",
+   "rarity": "free",
+   "cost": 0,
+   "order": 30,
+   "hides": [],
+   "file": "skins/mage.glb",
+   "icon": "skins/mage.png"
+  }
+ ],
+ "weaponPacks": [
+  {
+   "id": "default",
+   "title": "Звичайна зброя",
+   "rarity": "free",
+   "cost": 0,
+   "order": 0,
+   "file": "weapons.glb",
+   "icon": "weapons/default.png"
+  },
+  {
+   "id": "gold",
+   "title": "Золотий набір",
+   "rarity": "epic",
+   "cost": 15,
+   "order": 10,
+   "weapons": [
+    "axe",
+    "hammer",
+    "spear",
+    "sword",
+    "trident"
+   ],
+   "file": "weapons/gold.glb",
+   "icon": "weapons/gold.png"
+  }
+ ],
+ "weapons": [
+  "sword",
+  "axe",
+  "hammer",
+  "spear",
+  "trident"
+ ]
+}

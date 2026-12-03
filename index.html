@@ -2,11 +2,11 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Арена — мій боєць</title>
 <!-- Перестраховка: скрипти лише свої й Telegram, запити лише на свою адресу, жодних сторонніх картинок чи шрифтів.
-     Навіть підмінений скрипт не зможе нікуди відправити дані. three.js лежить поруч (vendor/), версія 0.170.0, MIT,
-     разом із GLTFLoader (vendor/addons/). blob: у connect-src — лише щоб розпакувати текстури з власного assets/fighter.glb. -->
+     Навіть підмінений скрипт не зможе нікуди відправити дані. three.js 0.170.0 (MIT) і GLTFLoader лежать поруч (vendor/).
+     blob: у connect-src — лише щоб розпакувати текстури з власних .glb. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -15,379 +15,570 @@
 </script>
 <style>
   :root {
-    --bg: var(--tg-theme-bg-color, #17212b); --text: var(--tg-theme-text-color, #f5f5f5);
-    --hint: var(--tg-theme-hint-color, #8b98a5); --card: var(--tg-theme-secondary-bg-color, #232e3c);
-    --accent: var(--tg-theme-button-color, #5288c1); --accent-text: var(--tg-theme-button-text-color, #fff);
+    --bg: var(--tg-theme-bg-color, #12161c); --text: var(--tg-theme-text-color, #f2f4f7);
+    --hint: var(--tg-theme-hint-color, #8b98a5); --card: var(--tg-theme-secondary-bg-color, #1c232d);
+    --accent: var(--tg-theme-button-color, #4f8ef7); --accent-text: var(--tg-theme-button-text-color, #fff);
+    --gold: #f5b53d; --line: color-mix(in srgb, var(--text) 10%, transparent);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { padding: 12px 14px 90px; max-width: 520px; margin: 0 auto; user-select: none; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 20px; margin: 0; }
-  .pts { font-size: 13px; color: var(--hint); text-align: right; }
-  .pts b { color: var(--text); }
-  #view { position: relative; height: 46vh; min-height: 260px; margin: 10px -14px 4px; touch-action: none; }
-  #view canvas { display: block; width: 100%; height: 100%; }
-  #hint { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--hint); pointer-events: none; transition: opacity .6s; }
-  #weapon { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--hint); pointer-events: none; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--hint); margin: 14px 0 8px; font-weight: 600; }
-  .skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .skin { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; }
-  .skin .ic { font-size: 26px; line-height: 1.1; }
-  .skin .nm { font-size: 13px; margin-top: 2px; }
-  .skin.sel { border-color: var(--accent); }
-  .skin.locked { opacity: .45; }
-  .colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-  .sw { aspect-ratio: 1; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+  body { padding: 10px 14px calc(96px + env(safe-area-inset-bottom)); max-width: 540px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 19px; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wallet { display: flex; flex-direction: column; align-items: flex-end; }
+  .coins { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); padding: 5px 11px 5px 8px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+  .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe39a, var(--gold) 55%, #b97a12); box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.18); }
+  .sub { font-size: 11px; color: var(--hint); margin-top: 3px; }
+
+  #stage { position: relative; height: 50vh; min-height: 290px; max-height: 470px; margin: 10px -14px 0; touch-action: none; overflow: hidden;
+    background: radial-gradient(ellipse 65% 55% at 50% 58%, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg) 72%); }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #weapon { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--hint); pointer-events: none; }
+  #hint { position: absolute; top: 28px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--hint); pointer-events: none; transition: opacity .6s; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--hint); font-size: 13px; pointer-events: none; transition: opacity .4s; }
+  .pill { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+  .pill b { font-weight: 700; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--hint); font-weight: 600; }
+  .tag.on { background: color-mix(in srgb, #30a46c 25%, transparent); color: #4cc38a; }
+  .tag.price { background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold); }
+  .tag.lock { background: color-mix(in srgb, #e5484d 18%, transparent); color: #ff6b70; }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: var(--card); border-radius: 12px; padding: 4px; margin: 14px 0 10px; }
+  .tabs button { border: 0; background: transparent; color: var(--hint); font: 600 14px system-ui; padding: 8px; border-radius: 9px; cursor: pointer; }
+  .tabs button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+  .filters button { flex: none; border: 1px solid var(--line); background: transparent; color: var(--hint); font: 600 13px system-ui; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+  .filters button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card { position: relative; background: var(--card); border: 2px solid transparent; border-radius: 14px; padding: 6px 6px 8px; text-align: center; cursor: pointer; transition: transform .12s, border-color .15s; }
+  .card:active { transform: scale(.97); }
+  .card.sel { border-color: var(--accent); }
+  .card .ic { aspect-ratio: 1; border-radius: 10px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--text) 8%, transparent), transparent 70%); display: grid; place-items: center; overflow: hidden; }
+  .card .ic img { width: 100%; height: 100%; object-fit: cover; }
+  .card .nm { font-size: 13px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .st { margin-top: 4px; display: flex; justify-content: center; }
+  .card.poor .ic img { filter: grayscale(.7) brightness(.75); }
+  /* рідкість: підсвітка іконки й підпис */
+  .card .ic { box-shadow: inset 0 -3px 0 var(--rc, transparent); }
+  .card[data-r] .ic { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--rc) 26%, transparent), transparent 72%); }
+  .rar { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rc); margin-top: 1px; }
+  .card .eq { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: #30a46c; color: #fff; font-size: 12px; display: grid; place-items: center; font-weight: 800; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--hint); font-size: 13px; padding: 18px 0; }
+
+  .colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; padding: 4px 2px; }
+  .sw { aspect-ratio: 1; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); transition: transform .12s; }
+  .sw:active { transform: scale(.92); }
   .sw.sel { border-color: var(--text); }
-  .note { font-size: 12px; color: var(--hint); margin-top: 14px; }
-  #saveFallback { display: none; position: fixed; left: 14px; right: 14px; bottom: 14px; max-width: 492px; margin: 0 auto; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: 600 16px system-ui; }
+  .note { font-size: 12px; color: var(--hint); margin-top: 16px; line-height: 1.5; }
+  /* навігація сторінок */
+  .nav { display: flex; gap: 6px; margin: 10px 0 0; }
+  .nav button { flex: 1; border: 1px solid var(--line); background: transparent; color: var(--hint); font: 600 13px system-ui; padding: 7px 4px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .nav button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  /* статистика */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .stat { background: var(--card); border-radius: 14px; padding: 12px 8px; text-align: center; }
+  .stat b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; }
+  .stat span { font-size: 11px; color: var(--hint); }
+  .stat small { display: block; font-size: 11px; color: var(--hint); margin-top: 2px; }
+  .lines { background: var(--card); border-radius: 14px; margin-top: 10px; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .line:last-child { border-bottom: 0; }
+  .line .k { color: var(--hint); }
+  .line .v { font-weight: 600; text-align: right; }
+  .places { display: flex; gap: 5px; }
+  .place { min-width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--line); color: var(--hint); }
+  .place.p1 { background: var(--gold); color: #3b2a05; }
+  .place.p3 { background: color-mix(in srgb, #c0c7d1 70%, transparent); color: #1b2027; }
+  /* таблиця */
+  .table { background: var(--card); border-radius: 14px; margin-top: 14px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row .rk { font-weight: 800; color: var(--hint); text-align: center; }
+  .row .rk.top { color: var(--gold); }
+  .row .nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .row .nm i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--hint); }
+  .row .nm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .pt { font-weight: 800; }
+  .row .wn { color: var(--hint); font-size: 12px; min-width: 32px; text-align: right; }
+  .row.me { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .row.gap { display: block; text-align: center; color: var(--hint); padding: 4px; font-size: 12px; }
+  .empty-page { text-align: center; color: var(--hint); padding: 40px 12px; font-size: 14px; line-height: 1.5; }
+  #saveFallback { display: none; position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 512px; margin: 0 auto; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: 600 16px system-ui; }
+  #saveFallback:disabled { opacity: .5; }
   #debug { white-space: pre-wrap; font: 12px ui-monospace, monospace; color: var(--hint); margin-top: 10px; }
 </style>
 </head>
 <body>
 <header>
   <h1 id="title">⚔️ Мій боєць</h1>
-  <div class="pts" id="pts"></div>
+  <div class="wallet"><div class="coins" id="coins" hidden><span class="coin"></span><span id="bal">0</span></div><div class="sub" id="week"></div></div>
 </header>
-<div id="view"><div id="weapon"></div><div id="hint">Покрути бійця пальцем</div></div>
-<h2>Скін</h2>
-<div class="skins" id="skins"></div>
-<h2>Колір</h2>
-<div class="colors" id="colors"></div>
-<div class="note">Зброя й характер у кожному бою випадкові — тут лише вигляд. Скіни й колір нічого не змінюють у силі бійця.</div>
+<nav class="nav"><button data-page="look" class="on">🎨 Боєць</button><button data-page="stats">📊 Статистика</button><button data-page="table">🏆 Таблиця</button></nav>
+<div id="page-look">
+<div id="stage">
+  <div id="weapon"></div>
+  <div id="loading">Завантажую бійця…</div>
+  <div id="hint">Покрути пальцем · торкнись — удар</div>
+  <div class="pill" id="pill"></div>
+</div>
+<div class="tabs"><button data-tab="skins" class="on">Скіни</button><button data-tab="weapons">Зброя</button><button data-tab="colors">Колір</button></div>
+<section id="tab-skins">
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="skins"></div>
+</section>
+<section id="tab-weapons" hidden>
+  <div class="grid" id="packs"></div>
+  <div class="note">Набір змінює вигляд усієї зброї одразу — яка б не дісталася в бою.</div>
+</section>
+<section id="tab-colors" hidden>
+  <div class="colors" id="colors"></div>
+  <div class="note">Колір — куртка й штани (і кольорові деталі скінів). Ним тебе впізнають у бою.</div>
+</section>
+<div class="note">Зброя й характер у кожному бою випадкові. Скіни лише змінюють вигляд — сили не додають. Очки на скіни — окремий гаманець: покупка не зменшує рейтинг.</div>
+</div>
+<section id="page-stats" hidden></section>
+<section id="page-table" hidden></section>
 <button id="saveFallback">Зберегти</button>
 <div id="debug"></div>
 
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 
 // ------------------------------------------------------------------ дані
-// Скіни й палітра — ті самі, що знає бот (bot/look.mjs). cost — на майбутнє: скіни за очки.
-const SKINS = [
-  { id: 'knight', name: 'Лицар', icon: '🛡', cost: 0 },
-  { id: 'barbarian', name: 'Варвар', icon: '🪓', cost: 0 },
-  { id: 'mage', name: 'Маг', icon: '🧙', cost: 0 },
-];
+// Палітра — та сама, що знає бот (bot/bot.mjs). Скіни — з assets/skins/skins.json (пише tools/blender_export.py).
 const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#f5d90a', '#99d52a', '#30a46c', '#12a594', '#05a2c2', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58'];
 const WEAPONS = [
-  { id: 'sword', name: 'Меч', anim: 'slash' }, { id: 'axe', name: 'Сокира', anim: 'overhead' },
-  { id: 'hammer', name: 'Молот', anim: 'overhead' }, { id: 'spear', name: 'Спис', anim: 'thrust' }, { id: 'trident', name: 'Тризуб', anim: 'thrust' },
+  { id: 'sword', name: 'Меч', clip: 'Attack_slash' }, { id: 'axe', name: 'Сокира', clip: 'Attack' },
+  { id: 'hammer', name: 'Молот', clip: 'Attack' }, { id: 'spear', name: 'Спис', clip: 'Attack_thrust' }, { id: 'trident', name: 'Тризуб', clip: 'Attack_thrust' },
 ];
+const MODEL_SCALE = 1.5, JACKET_GAIN = 3.2;
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
+const $ = (id) => document.getElementById(id);
 
 const tg = window.Telegram?.WebApp;
-// у Telegram платформа відома; поза ним — 'unknown' (з кнопки під полем вводу initData буває порожнім, тож на нього не покладаємось)
-const insideTg = !!tg && tg.platform && tg.platform !== 'unknown';
-// відкрито з посилання (група, кнопка під відео) — sendData там не працює, зберігаємо через приватний чат з ботом
+// у Telegram платформа відома; поза ним — 'unknown'
+const inTelegram = !!tg && tg.platform && tg.platform !== 'unknown';
+// відкрито з посилання (група) — sendData там не працює, зберігаємо через приватний чат з ботом
 const viaLink = !!(tg?.initDataUnsafe?.start_param || tg?.initDataUnsafe?.query_id || tg?.initDataUnsafe?.chat_instance);
-const haptic = () => { if (tg?.isVersionAtLeast?.('6.1')) tg.HapticFeedback.selectionChanged(); };
-const inTelegram = insideTg;
+const haptic = (kind = 'select') => { if (!tg?.isVersionAtLeast?.('6.1')) return; kind === 'select' ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.notificationOccurred(kind); };
 const q = new URLSearchParams(location.search);
-const state = {
-  skin: SKINS.some((s) => s.id === q.get('skin')) ? q.get('skin') : 'knight',
-  color: COLORS.includes('#' + (q.get('color') || '').replace('#', '')) ? '#' + q.get('color').replace('#', '') : COLORS[8],
-};
+
+let REG = [];                 // [{ id, title, cost, order, hides, file, icon }]
+let PACKS = [];               // набори зброї: [{ id, title, rarity, cost, file, icon }]; default — звичайна
+const skinById = (id) => REG.find((s) => s.id === id);
+const packById = (id) => PACKS.find((s) => s.id === id);
+// гаманець і куплені скіни: з посилання бота (кнопка в приватному чаті) або з хмари Telegram (збережено минулого разу)
+// статистика й таблиця тижня від бота (параметр d — base64url JSON); з групи — остання збережена в хмарі Telegram
+const decodeD = (v) => { try { const b = atob(v.replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0)))); } catch { return null; } };
+let STATS = q.get('d') ? decodeD(q.get('d')) : null;
+const wallet = { bal: q.has('bal') ? Math.max(0, +q.get('bal') | 0) : null, own: new Set((q.get('own') || '').split(',').filter(Boolean)), week: q.has('wp') ? +q.get('wp') | 0 : null };
+const state = { skin: q.get('skin') || 'knight', wpack: q.get('wpack') || 'default', color: COLORS.includes('#' + (q.get('color') || '')) ? '#' + q.get('color') : COLORS[8] };
 const initial = { ...state };
-const $ = (id) => document.getElementById(id);
-// ім'я беремо з Telegram на самому пристрої — в адресі сторінки його немає, тож хостинг його не бачить
+let tab = 'skins', filter = 'all';
+
 const who = tg?.initDataUnsafe?.user?.first_name || q.get('name');
 if (who) $('title').textContent = '⚔️ ' + who;
-if (q.get('wp') || q.get('tp')) $('pts').innerHTML = `<b>${+q.get('wp') || 0}</b> очок цього тижня<br><b>${+q.get('tp') || 0}</b> усього`;
+
+const owns = (s) => !!s && (s.cost === 0 || wallet.own.has(s.id));
+const ownsPack = (p) => !!p && (p.cost === 0 || wallet.own.has('w:' + p.id));
+const canBuy = (s) => !!s && wallet.bal !== null && wallet.bal >= s.cost;
 
 // ------------------------------------------------------------------ сцена
-const view = $('view');
+const stage = $('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-renderer.shadowMap.enabled = true;
-view.prepend(renderer.domElement);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-camera.position.set(0, 1.6, 6.2);
-camera.lookAt(0, 0.85, 0);
-scene.add(new THREE.HemisphereLight(0xc4d6ff, 0x3b2c1c, 1.2));
-const sun = new THREE.DirectionalLight(0xfff0d4, 2.4);
-sun.position.set(3, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+camera.position.set(0, 1.25, 5.6);
+camera.lookAt(0, 0.78, 0);
+scene.add(new THREE.HemisphereLight(0xd6e2ff, 0x3b2c1c, 1.25));
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.3);
+sun.position.set(2.2, 5, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 });
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0x88aaff, 1.0); rim.position.set(-4, 3, -3); scene.add(rim);
-
-const MAT = {
-  skin: new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 }),
-  metal: new THREE.MeshStandardMaterial({ color: 0xd9dee8, metalness: 0.75, roughness: 0.3 }),
-  iron: new THREE.MeshStandardMaterial({ color: 0x6d737e, metalness: 0.6, roughness: 0.45 }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 }),
-  gold: new THREE.MeshStandardMaterial({ color: 0xe2b33c, metalness: 0.7, roughness: 0.35 }),
-  horn: new THREE.MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.7 }),
-  stone: new THREE.MeshStandardMaterial({ color: 0x8a8577, roughness: 0.95 }),
-};
+const rim = new THREE.DirectionalLight(0x9db8ff, 1.3); rim.position.set(-3, 3, -4); scene.add(rim);
 // п'єдестал
-const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.3, 40), MAT.stone);
-ped.position.y = -0.15; ped.receiveShadow = true; scene.add(ped);
-const pedTop = new THREE.Mesh(new THREE.CircleGeometry(1.0, 40), new THREE.MeshStandardMaterial({ color: 0xc8a874, roughness: 0.95 }));
+const stone = new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.92 });
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.26, 48), stone);
+ped.position.y = -0.13; ped.receiveShadow = true; scene.add(ped);
+const pedTop = new THREE.Mesh(new THREE.CircleGeometry(1.0, 48), new THREE.MeshStandardMaterial({ color: 0xc9a979, roughness: 0.95 }));
 pedTop.rotation.x = -Math.PI / 2; pedTop.position.y = 0.002; pedTop.receiveShadow = true; scene.add(pedTop);
 
-// ------------------------------------------------------------------ боєць (та сама будова, що в прототипі арени)
-function cylX(len, r, mat, x0) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); m.rotation.z = -Math.PI / 2; m.position.x = x0 + len / 2; m.castShadow = true; return m; }
-function coneX(len, r, mat, x, z = 0) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 12), mat); m.rotation.z = -Math.PI / 2; m.position.set(x, 0, z); m.castShadow = true; return m; }
-function boxAt(sx, sy, sz, mat, x, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.castShadow = true; return m; }
-function weaponMesh(key) {
-  const g = new THREE.Group();
-  if (key === 'spear') g.add(cylX(2.45, 0.035, MAT.wood, -0.6), coneX(0.32, 0.08, MAT.metal, 2.0));
-  if (key === 'sword') g.add(cylX(0.24, 0.04, MAT.dark, -0.12), boxAt(0.06, 0.08, 0.38, MAT.gold, 0.13), boxAt(1.05, 0.05, 0.13, MAT.metal, 0.68));
-  if (key === 'axe') g.add(cylX(1.15, 0.04, MAT.wood, -0.25), boxAt(0.3, 0.06, 0.44, MAT.metal, 0.74, 0, 0.13));
-  if (key === 'hammer') g.add(cylX(1.25, 0.045, MAT.wood, -0.3), boxAt(0.38, 0.38, 0.62, MAT.iron, 0.86));
-  if (key === 'trident') { g.add(cylX(2.05, 0.035, MAT.wood, -0.45), boxAt(0.05, 0.05, 0.4, MAT.gold, 1.6)); for (const z of [-0.18, 0, 0.18]) g.add(coneX(0.26, 0.045, MAT.gold, 1.74, z)); }
-  return g;
-}
-let fighter = null;
-function buildFighter(skin, colorHex) {
-  if (fighter) { scene.remove(fighter.group); fighter.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); fighter.bodyMat.dispose(); fighter.legMat.dispose(); }
-  const color = new THREE.Color(colorHex);
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
-  const legMat = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.5), roughness: 0.7 });
-  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const group = new THREE.Group(), root = new THREE.Group(); group.add(root);
-  const hips = new THREE.Group(); root.add(hips);
-  add(hips, new THREE.BoxGeometry(0.3, 0.2, 0.46), legMat, 0, 0.56, 0);
-  const legs = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0, 0.5, s * 0.12); hips.add(p); add(p, new THREE.CapsuleGeometry(0.095, 0.28, 3, 10), legMat, 0, -0.24, 0); return p; });
-  const upper = new THREE.Group(); upper.position.y = 0.62; root.add(upper);
-  add(upper, new THREE.CylinderGeometry(0.27, 0.25, 0.3, 18), bodyMat, 0, 0.15, 0);
-  const chest = new THREE.Group(); chest.position.y = 0.3; upper.add(chest);
-  add(chest, new THREE.CylinderGeometry(0.27, 0.27, 0.16, 18), bodyMat, 0, 0.08, 0);
-  add(chest, new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat, 0, 0.16, 0);
-  const head = new THREE.Group(); head.position.y = 0.4; chest.add(head);
-  add(head, new THREE.SphereGeometry(0.24, 20, 14), MAT.skin, 0, 0, 0);
-  add(head, new THREE.BoxGeometry(0.08, 0.07, 0.32), MAT.dark, 0.2, 0.03, 0);
-  if (skin === 'knight') {
-    add(head, new THREE.BoxGeometry(0.5, 0.34, 0.5), MAT.iron, 0, 0.08, 0);
-    add(head, new THREE.BoxGeometry(0.08, 0.07, 0.32), MAT.dark, 0.255, 0.06, 0);
-    add(head, new THREE.BoxGeometry(0.4, 0.12, 0.06), bodyMat, -0.02, 0.3, 0);
-  } else if (skin === 'barbarian') {
-    for (const s of [-1, 1]) { const h = add(head, new THREE.ConeGeometry(0.07, 0.34, 10), MAT.horn, 0.02, 0.2, s * 0.2); h.rotation.x = s * 0.7; }
-  } else {
-    add(head, new THREE.CylinderGeometry(0.44, 0.44, 0.04, 24), bodyMat, 0, 0.17, 0);
-    const h = add(head, new THREE.ConeGeometry(0.3, 0.62, 18), bodyMat, 0, 0.48, 0); h.rotation.z = 0.15;
-  }
-  const armL = new THREE.Group(); armL.position.set(0.04, 0.09, -0.335); chest.add(armL);
-  add(armL, new THREE.CapsuleGeometry(0.075, 0.28, 3, 10), bodyMat, 0, -0.2, 0);
-  add(armL, new THREE.SphereGeometry(0.09, 10, 8), MAT.skin, 0, -0.4, 0);
-  const armR = new THREE.Group(); armR.position.set(0.04, 0.09, 0.335); chest.add(armR);
-  add(armR, new THREE.SphereGeometry(0.09, 10, 8), MAT.skin, 0, 0, 0);
-  const holder = new THREE.Group(); armR.add(holder);
-  scene.add(group);
-  fighter = { group, root, legs, upper, armL, armR, holder, bodyMat, legMat };
-  setWeapon(weaponIdx);
-}
-// ------------------------------------------------------------------ боєць з Blender (assets/fighter.glb) — той самий, що в бою
-// Кольори, шапки й обличчя — як у грі (prototype/index.html, modelBody). Якщо модель не завантажилась — лишається боєць з примітивів.
-const MODEL_SCALE = 1.5, JACKET_GAIN = 3.2;
-const ATTACK_CLIP = { slash: 'Attack_slash', overhead: 'Attack', thrust: 'Attack_thrust' };
-let MODEL = null;
-function loadTex(url, base) {
-  return new Promise((res) => new THREE.TextureLoader().load(url, (t) => {
-    for (const k of ['colorSpace', 'flipY', 'magFilter', 'minFilter', 'wrapS', 'wrapT']) t[k] = base[k];
-    res(t);
-  }, undefined, () => res(null)));
-}
-async function loadModel() {
-  const { GLTFLoader } = await import('./vendor/addons/loaders/GLTFLoader.js');
-  const gltf = await new GLTFLoader().loadAsync('assets/fighter.glb');
+// ------------------------------------------------------------------ боєць з Blender — той самий, що в бою
+const loader = new GLTFLoader();
+const PART_TYPES = new Set(['head', 'bodyupper', 'bodylower', 'hips', 'upperarm', 'forearm', 'hands', 'leg', 'foot']);
+let F = null;                 // { sm, mats, faceMat, faces, mixer, clips, idle, holder, baseParts, skinMeshes }
+const skinCache = new Map();  // id → Promise<gltf.scene>
+const weaponTpl = {};
+const plain = (m) => { const c = m.clone(); c.vertexColors = false; return c; };
+const loadTex = (url, base) => new Promise((res) => new THREE.TextureLoader().load(url, (t) => {
+  for (const k of ['colorSpace', 'flipY', 'magFilter', 'minFilter', 'wrapS', 'wrapT']) t[k] = base[k];
+  res(t);
+}, undefined, () => res(null)));
+const partType = (name) => { const t = name.split('_').map((s) => s.toLowerCase()); return PART_TYPES.has(t[0]) ? t[0] : PART_TYPES.has(t[1]) ? t[1] : t[0]; };
+
+async function loadFighter() {
+  const gltf = await loader.loadAsync('assets/fighter.glb');
   const sm = gltf.scene;
   sm.scale.setScalar(MODEL_SCALE);
-  const plain = (m) => { const c = m.clone(); c.vertexColors = false; return c; };
-  const mats = {};
-  sm.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
-  const atlas = plain(mats.Character_MT), jacket = plain(mats['1_Jacket_MT'] || mats.Character_MT), pants = plain(mats['1_Pants_MT'] || mats.Character_MT);
-  const face = plain(mats.Face); face.transparent = false; face.alphaTest = 0.5;
+  const src = {};
+  sm.traverse((o) => { if (o.isMesh) src[o.material.name] = o.material; });
+  const mats = { atlas: plain(src.Character_MT), jacket: plain(src['1_Jacket_MT'] || src.Character_MT), pants: plain(src['1_Pants_MT'] || src.Character_MT) };
+  const faceMat = plain(src.Face); faceMat.transparent = false; faceMat.alphaTest = 0.5;
   const faces = {};
-  for (const n of ['idle', 'angry', 'smirk', 'happy']) faces[n] = await loadTex(`assets/faces/${n}.png`, face.map);
+  await Promise.all(['idle', 'angry', 'smirk', 'happy'].map(async (n) => { faces[n] = await loadTex(`assets/faces/${n}.png`, faceMat.map); }));
+  const baseParts = [];
   sm.traverse((o) => {
     if (!o.isMesh) return;
     const n = o.material.name;
-    o.material = n === '1_Jacket_MT' ? jacket : n === '1_Pants_MT' ? pants : n === 'Face' ? face : atlas;
+    o.material = n === '1_Jacket_MT' ? mats.jacket : n === '1_Pants_MT' ? mats.pants : n === 'Face' ? faceMat : mats.atlas;
     o.castShadow = true; o.frustumCulled = false;
+    if (o.isSkinnedMesh) { let nd = o; while (nd.parent && nd.parent.name !== 'Rig' && nd.parent !== sm) nd = nd.parent; baseParts.push({ mesh: o, type: partType(nd.name) }); }
   });
-  const node = (n) => sm.getObjectByName(n);
   scene.add(sm); sm.updateMatrixWorld(true);
   sm.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.update(); });
-  const boxOf = (name) => new THREE.Box3().setFromObject(node(name));
-  // аксесуари й зброя — у системі координат гри (вперед +X), тому обгортка повернута: у моделі вперед +Z
-  const hb = boxOf('Head');
-  const accG = new THREE.Group(); accG.rotation.y = -Math.PI / 2; accG.position.set((hb.min.x + hb.max.x) / 2, hb.max.y, (hb.min.z + hb.max.z) / 2);
-  // ставимо у світових координатах (без масштабу моделі), потім чіпляємо до кісток — як у грі
-  scene.add(accG); accG.updateMatrixWorld(true); node('head').attach(accG);
-  const holder = new THREE.Group(); holder.rotation.y = -Math.PI / 2; boxOf('Hands_R').getCenter(holder.position);
-  scene.add(holder); holder.updateMatrixWorld(true); node('handR').attach(holder);
+  // зброя — у центрі кулака правої руки; у файлі клинок уздовж +Z (вперед) — як і в моделі
+  const holder = new THREE.Group();
+  const hand = baseParts.find((p) => p.type === 'hands' && new THREE.Box3().setFromObject(p.mesh).getCenter(new THREE.Vector3()).x < 0)?.mesh;
+  new THREE.Box3().setFromObject(hand).getCenter(holder.position);
+  scene.add(holder); holder.updateMatrixWorld(true); sm.getObjectByName('handR').attach(holder);
+  try {
+    const wg = await loader.loadAsync('assets/weapons.glb');
+    for (const o of [...wg.scene.children]) if (/^W_/.test(o.name)) {
+      o.position.set(0, 0, 0); o.scale.setScalar(MODEL_SCALE);
+      o.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.material = plain(c.material); c.material.metalness = Math.min(c.material.metalness, 0.45); c.material.roughness = Math.max(c.material.roughness, 0.35); } });
+      weaponTpl[o.name.slice(2)] = o;
+    }
+  } catch (e) { console.warn('немає weapons.glb', e); }
   const mixer = new THREE.AnimationMixer(sm);
-  const clips = Object.fromEntries(gltf.animations.map((c) => {
-    c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
-    return [c.name, c];
-  }));
+  const clips = Object.fromEntries(gltf.animations.map((c) => { c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale')); return [c.name, c]; }));
   const idle = mixer.clipAction(clips.Idle); idle.play();
-  MODEL = { sm, atlas, jacket, pants, face, faces, accG, holder, mixer, clips, idle, attack: null, phase: 'idle', t: 0 };
-}
-// шапки скінів — як у грі: координати від верхівки голови, вперед +X
-const GEO = {
-  helmet: new THREE.BoxGeometry(0.5, 0.34, 0.5), plume: new THREE.BoxGeometry(0.4, 0.12, 0.06),
-  horn: new THREE.ConeGeometry(0.07, 0.34, 8), hat: new THREE.ConeGeometry(0.3, 0.62, 12), brim: new THREE.CylinderGeometry(0.44, 0.44, 0.04, 18),
-};
-let accMat = null;
-function applyLook(skin, colorHex) {
-  const M = MODEL, color = new THREE.Color(colorHex);
-  M.jacket.color.copy(color).multiplyScalar(JACKET_GAIN);
-  M.pants.color.copy(color).multiplyScalar(JACKET_GAIN * 0.5);
-  M.accG.clear();
-  if (accMat) accMat.dispose();
-  accMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
-  const acc = (geo, mat, x, y, z, sc) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(sc); m.castShadow = true; M.accG.add(m); return m; };
-  if (skin === 'knight') {
-    const h = acc(GEO.helmet, MAT.iron, 0, -0.12, 0, 1); h.scale.set(1.6, 0.85, 1.6);
-    acc(GEO.plume, accMat, -0.03, 0.06, 0, 1.3);
-  } else if (skin === 'barbarian') {
-    for (const sd of [-1, 1]) { const h = acc(GEO.horn, MAT.horn, 0.02, -0.12, sd * 0.36, 1.25); h.rotation.x = sd * 0.75; }
-  } else {
-    acc(GEO.brim, accMat, 0, -0.04, 0, 1.15);
-    const h = acc(GEO.hat, accMat, -0.02, 0.32, 0, 1.15); h.rotation.z = 0.15;
-  }
-  fighter = { holder: M.holder };
-  setWeapon(weaponIdx);
-}
-function setFace(name) { if (MODEL.faces[name]) MODEL.face.map = MODEL.faces[name]; }
-// цикл: стоїть в айдлі ~1.8 с, б'є кліпом під зброю, усміхається — і бере наступну зброю
-function animateModel(dt) {
-  const M = MODEL;
-  M.t += dt;
-  if (M.phase === 'idle' && M.t > 1.8) {
-    const clip = M.clips[ATTACK_CLIP[WEAPONS[weaponIdx].anim]] || M.clips.Attack;
-    const a = M.mixer.clipAction(clip);
-    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play();
-    a.crossFadeFrom(M.idle, 0.12, false);
-    M.attack = a; M.phase = 'attack'; M.t = 0; setFace('angry');
-  } else if (M.phase === 'attack' && M.t > M.attack.getClip().duration - 0.15) {
-    M.idle.reset(); M.idle.play(); M.idle.crossFadeFrom(M.attack, 0.2, false);
-    M.phase = 'after'; M.t = 0; setFace('smirk');
-  } else if (M.phase === 'after' && M.t > 0.7) {
-    M.attack.stop(); M.phase = 'idle'; M.t = 0; setFace('idle');
-    setWeapon((weaponIdx + 1) % WEAPONS.length); // після кожного удару — інша зброя
-  }
-  M.mixer.update(dt);
+  F = { sm, mats, faceMat, faces, mixer, clips, idle, holder, baseParts, skinMeshes: [], skinMats: [], skinId: null, rig: sm.getObjectByName('Rig') || sm };
 }
 
+function loadSkin(id) {
+  const s = skinById(id);
+  if (!s) return Promise.resolve(null);
+  if (!skinCache.has(id)) skinCache.set(id, loader.loadAsync('assets/' + s.file).then((g) => g.scene).catch((e) => { console.warn('скін', id, e); return null; }));
+  return skinCache.get(id);
+}
+
+// одягнути скін: меші скіна сідають на кістки бійця; Jacket/Pants у назві матеріалу — колір гравця
+let wearToken = 0;
+async function wear(id) {
+  const token = ++wearToken;
+  const scn = await loadSkin(id);
+  if (token !== wearToken || !F) return;
+  for (const m of F.skinMeshes) m.parent?.remove(m);
+  for (const m of F.skinMats) m.m.dispose();
+  F.skinMeshes = []; F.skinMats = [];
+  const def = skinById(id);
+  const hides = new Set((def?.hides || []).map((h) => h.toLowerCase()));
+  for (const p of F.baseParts) p.mesh.visible = !hides.has(p.type);
+  if (scn) {
+    const cache = new Map();
+    scn.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const bones = o.skeleton.bones.map((b) => F.sm.getObjectByName(b.name));
+      if (bones.some((b) => !b)) return;
+      const mats = [].concat(o.material).map((src) => {
+        if (cache.has(src)) return cache.get(src);
+        const m = plain(src);
+        const k = /Jacket/i.test(src.name) ? 1 : /Pants/i.test(src.name) ? 0.5 : 0;
+        F.skinMats.push({ m, k, tex: !!src.map });
+        cache.set(src, m); return m;
+      });
+      const mesh = new THREE.SkinnedMesh(o.geometry, mats.length > 1 ? mats : mats[0]);
+      mesh.position.copy(o.position); mesh.quaternion.copy(o.quaternion); mesh.scale.copy(o.scale);
+      mesh.castShadow = true; mesh.frustumCulled = false;
+      F.rig.add(mesh);
+      mesh.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix);
+      F.skinMeshes.push(mesh);
+    });
+  }
+  F.skinId = id;
+  paint();
+}
+function paint() {
+  if (!F) return;
+  const c = new THREE.Color(state.color);
+  F.mats.jacket.color.copy(c).multiplyScalar(JACKET_GAIN);
+  F.mats.pants.color.copy(c).multiplyScalar(JACKET_GAIN * 0.5);
+  for (const s of F.skinMats) if (s.k) s.m.color.copy(c).multiplyScalar(s.k * (s.tex ? JACKET_GAIN : 1));
+}
+
+// ------------------------------------------------------------------ анімація: стоїть, час від часу б'є; тап — удар одразу
 let weaponIdx = Math.floor(Math.random() * WEAPONS.length);
+const packTpl = new Map();    // id набору → Promise<{ ключ: об'єкт }>
+function loadPack(id) {
+  const p = packById(id);
+  if (!p || id === 'default') return Promise.resolve(null);
+  if (!packTpl.has(id)) packTpl.set(id, loader.loadAsync('assets/' + p.file).then((g) => {
+    const out = {};
+    for (const o of [...g.scene.children]) {
+      o.position.set(0, 0, 0); o.scale.setScalar(MODEL_SCALE);
+      o.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.material = plain(c.material); c.material.metalness = Math.min(c.material.metalness, 0.45); c.material.roughness = Math.max(c.material.roughness, 0.35); } });
+      out[o.name.slice(o.name.lastIndexOf('_') + 1)] = o;
+    }
+    return out;
+  }).catch((e) => { console.warn('набір', id, e); return null; }));
+  return packTpl.get(id);
+}
+let packNow = null;            // завантажений набір, що зараз у руках
+async function usePack(id) {
+  const tpl = await loadPack(id);
+  if (state.wpack !== id) return;
+  packNow = tpl; if (F) setWeapon(weaponIdx);
+}
 function setWeapon(i) {
   weaponIdx = i;
-  fighter.holder.clear();
-  fighter.holder.add(weaponMesh(WEAPONS[i].id));
+  F.holder.clear();
+  const t = packNow?.[WEAPONS[i].id] || weaponTpl[WEAPONS[i].id];
+  if (t) F.holder.add(t.clone());
   $('weapon').textContent = `у бою може дістатися: ${WEAPONS[i].name}`;
 }
-
-// пози руки (ті самі, що в бою): idle → замах → удар
-const POSE = {
-  slash: { idle: [0.35, 0.55, 0], wind: [-1.8, 0.45, 0], strike: [1.45, -0.1, 0.1] },
-  overhead: { idle: [0.25, 0.75, 0], wind: [0.1, 2.5, -0.1], strike: [0.15, -0.75, 0.15] },
-  thrust: { idle: [0.25, 0.15, 0], wind: [0.12, 0.12, -0.5], strike: [0.04, 0.02, 0.6] },
-};
-const lerp = (a, b, t) => a + (b - a) * t;
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-function poseArm(anim, t) {
-  // цикл 2.6 с: 1.6 с стоїть, 0.5 с замах, 0.1 с удар, 0.4 с повернення
-  const P = POSE[anim], c = t % 2.6;
-  let a = P.idle, b = P.idle, k = 0;
-  if (c > 1.6 && c <= 2.1) { a = P.idle; b = P.wind; k = ease((c - 1.6) / 0.5); }
-  else if (c > 2.1 && c <= 2.2) { a = P.wind; b = P.strike; k = (c - 2.1) / 0.1; }
-  else if (c > 2.2) { a = P.strike; b = P.idle; k = ease((c - 2.2) / 0.4); }
-  fighter.armR.rotation.y = lerp(a[0], b[0], k); fighter.armR.rotation.z = lerp(a[1], b[1], k); fighter.armR.position.x = 0.04 + lerp(a[2], b[2], k);
-  fighter.upper.rotation.y = fighter.armR.rotation.y * 0.25;
-  return c;
+const A = { phase: 'idle', t: 0, attack: null, next: 2.5 };
+const setFace = (n) => { if (F.faces[n]) F.faceMat.map = F.faces[n]; };
+function strike() {
+  if (!F || A.phase !== 'idle') return;
+  const clip = F.clips[WEAPONS[weaponIdx].clip] || F.clips.Attack;
+  const a = F.mixer.clipAction(clip);
+  a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); a.crossFadeFrom(F.idle, 0.12, false);
+  A.attack = a; A.phase = 'attack'; A.t = 0; setFace('angry');
+}
+function animate(dt) {
+  A.t += dt;
+  if (A.phase === 'idle' && A.t > A.next) strike();
+  else if (A.phase === 'attack' && A.t > A.attack.getClip().duration - 0.15) {
+    F.idle.reset(); F.idle.play(); F.idle.crossFadeFrom(A.attack, 0.2, false);
+    A.phase = 'after'; A.t = 0; setFace('smirk');
+  } else if (A.phase === 'after' && A.t > 0.8) {
+    A.attack.stop(); A.phase = 'idle'; A.t = 0; A.next = 4.5; setFace('idle');
+    setWeapon((weaponIdx + 1) % WEAPONS.length);
+  }
+  F.mixer.update(dt);
 }
 
-// ------------------------------------------------------------------ керування: крутити пальцем
-let yaw = -0.5, vel = 0, dragging = false, lastX = 0, touched = false;
-view.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; view.setPointerCapture(e.pointerId); if (!touched) { touched = true; $('hint').style.opacity = 0; } });
-view.addEventListener('pointermove', (e) => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; yaw += dx * 0.012; vel = dx * 0.012 * 60; });
-view.addEventListener('pointerup', () => { dragging = false; });
-view.addEventListener('pointercancel', () => { dragging = false; });
+// ------------------------------------------------------------------ керування: боєць дивиться в камеру; пальцем можна покрутити — потім сам повернеться
+let yaw = 0, vel = 0, dragging = false, lastX = 0, downX = 0, downT = 0, idleT = 0;
+stage.addEventListener('pointerdown', (e) => { dragging = true; lastX = downX = e.clientX; downT = performance.now(); stage.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
+stage.addEventListener('pointermove', (e) => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; yaw += dx * 0.012; vel = dx * 0.012 * 60; idleT = 0; });
+const up = (e) => {
+  if (!dragging) return; dragging = false;
+  if (Math.abs(e.clientX - downX) < 6 && performance.now() - downT < 300) { vel = 0; strike(); haptic(); } // тап — удар
+};
+stage.addEventListener('pointerup', up);
+stage.addEventListener('pointercancel', () => { dragging = false; });
 
 function resize() {
-  const w = view.clientWidth, h = view.clientHeight;
+  const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 
-let last = performance.now(), time = 0, lastCycle = 0;
+let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; time += dt;
-  if (!dragging) { vel *= Math.exp(-3 * dt); yaw += (vel + 0.35) * dt; }
-  if (MODEL) {
-    MODEL.sm.rotation.y = yaw;
-    animateModel(dt);
-  } else if (fighter) {
-    fighter.group.rotation.y = yaw;
-    fighter.root.position.y = Math.sin(time * 2.2) * 0.015;
-    fighter.armL.rotation.z = Math.sin(time * 1.6) * 0.08;
-    const c = poseArm(WEAPONS[weaponIdx].anim, time);
-    if (c < lastCycle) setWeapon((weaponIdx + 1) % WEAPONS.length); // після кожного удару — інша зброя
-    lastCycle = c;
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (!dragging) {
+    vel *= Math.exp(-4 * dt); yaw += vel * dt; idleT += dt;
+    // за 2 с без дотику — плавно назад обличчям до камери
+    if (idleT > 2 && Math.abs(vel) < 0.3) { const target = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2; yaw += (target - yaw) * (1 - Math.exp(-3 * dt)); }
   }
+  if (F) { F.sm.rotation.y = yaw; animate(dt); }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
 // ------------------------------------------------------------------ вибір
-function renderPickers() {
-  $('skins').innerHTML = SKINS.map((s) => `<div class="skin ${s.id === state.skin ? 'sel' : ''}" data-id="${s.id}"><div class="ic">${s.icon}</div><div class="nm">${s.name}</div></div>`).join('');
+const FILTERS = [['all', 'Усі'], ['mine', 'Мої'], ['afford', 'Можу купити']];
+// рідкість (з реєстру; ціну задає tools/blender_export.py → RARITY_COST)
+const RARITY = { free: ['Базовий', '#8b98a5'], common: ['Звичайний', '#4cc38a'], rare: ['Рідкісний', '#4f8ef7'], epic: ['Епічний', '#a875ff'], legendary: ['Легендарний', '#f5b53d'] };
+const rar = (s) => RARITY[s.rarity] || RARITY[s.cost ? 'common' : 'free'];
+function renderWallet() {
+  if (wallet.bal !== null) { $('coins').hidden = false; $('bal').textContent = wallet.bal; }
+  $('week').textContent = wallet.week !== null ? `цього тижня ${wallet.week} ${plural(wallet.week, 'очко', 'очки', 'очок')}` : wallet.bal !== null ? 'гаманець на скіни' : '';
+}
+function statusTag(s) {
+  if (s.id === initial.skin) return '<span class="tag on">вдягнено</span>';
+  if (owns(s)) return '<span class="tag">твій</span>';
+  if (wallet.bal === null || canBuy(s)) return `<span class="tag price">🪙 ${s.cost}</span>`;
+  return `<span class="tag lock">🔒 ${s.cost}</span>`;
+}
+function renderSkins() {
+  $('filters').innerHTML = FILTERS.map(([k, t]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${t}</button>`).join('');
+  for (const b of $('filters').children) b.onclick = () => { filter = b.dataset.f; haptic(); renderSkins(); };
+  const list = REG.filter((s) => filter === 'all' || (filter === 'mine' ? owns(s) : !owns(s) && canBuy(s)));
+  $('skins').innerHTML = list.length ? list.map((s) => `
+    <div class="card ${s.id === state.skin ? 'sel' : ''} ${!owns(s) && wallet.bal !== null && !canBuy(s) ? 'poor' : ''}" data-id="${s.id}" data-r="${s.rarity || ''}" style="--rc:${rar(s)[1]}">
+      ${s.id === initial.skin ? '<div class="eq">✓</div>' : ''}
+      <div class="ic"><img src="assets/${s.icon}" alt="" loading="lazy" draggable="false"></div>
+      <div class="nm">${s.title}</div><div class="rar">${rar(s)[0]}</div><div class="st">${statusTag(s)}</div>
+    </div>`).join('') : `<div class="empty">${filter === 'mine' ? 'Тут з\'являться куплені скіни' : 'Поки не вистачає очок — заробляй у боях!'}</div>`;
+  for (const el of $('skins').querySelectorAll('.card')) el.onclick = () => { if (state.skin === el.dataset.id) return; state.skin = el.dataset.id; haptic(); update(); };
+}
+function packTag(p) {
+  if (p.id === initial.wpack) return '<span class="tag on">вдягнено</span>';
+  if (ownsPack(p)) return '<span class="tag">твій</span>';
+  if (wallet.bal === null || wallet.bal >= p.cost) return `<span class="tag price">🪙 ${p.cost}</span>`;
+  return `<span class="tag lock">🔒 ${p.cost}</span>`;
+}
+function renderPacks() {
+  $('packs').innerHTML = PACKS.map((p) => `
+    <div class="card ${p.id === state.wpack ? 'sel' : ''} ${!ownsPack(p) && wallet.bal !== null && wallet.bal < p.cost ? 'poor' : ''}" data-id="${p.id}" data-r="${p.rarity || ''}" style="--rc:${rar(p)[1]}">
+      ${p.id === initial.wpack ? '<div class="eq">✓</div>' : ''}
+      <div class="ic"><img src="assets/${p.icon}" alt="" loading="lazy" draggable="false"></div>
+      <div class="nm">${p.title}</div><div class="rar">${rar(p)[0]}</div><div class="st">${packTag(p)}</div>
+    </div>`).join('');
+  for (const el of $('packs').querySelectorAll('.card')) el.onclick = () => {
+    if (state.wpack === el.dataset.id) return;
+    state.wpack = el.dataset.id; haptic(); usePack(state.wpack); renderPacks(); renderAction();
+    if (A.phase === 'idle') A.t = A.next; // одразу показати удар новою зброєю
+  };
+}
+function renderColors() {
   $('colors').innerHTML = COLORS.map((c) => `<div class="sw ${c === state.color ? 'sel' : ''}" data-c="${c}" style="background:${c}"></div>`).join('');
-  for (const el of document.querySelectorAll('.skin')) el.onclick = () => { state.skin = el.dataset.id; haptic(); update(); };
-  for (const el of document.querySelectorAll('.sw')) el.onclick = () => { state.color = el.dataset.c; haptic(); update(); };
+  for (const el of $('colors').children) el.onclick = () => { state.color = el.dataset.c; haptic(); paint(); renderColors(); renderAction(); };
 }
-function changed() { return state.skin !== initial.skin || state.color !== initial.color; }
-function update() {
-  if (MODEL) applyLook(state.skin, state.color);
-  else buildFighter(state.skin, state.color);
-  renderPickers();
-  if (inTelegram) {
-    tg.MainButton.setText(changed() ? 'Зберегти' : 'Готово');
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {
+  tab = b.dataset.tab; haptic();
+  for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === b);
+  $('tab-skins').hidden = tab !== 'skins'; $('tab-weapons').hidden = tab !== 'weapons'; $('tab-colors').hidden = tab !== 'colors';
+  renderAction();
+};
+
+// головна кнопка: зберегти / купити / не вистачає
+function action() {
+  const s = skinById(state.skin), p = packById(state.wpack);
+  const changed = state.skin !== initial.skin || state.color !== initial.color || state.wpack !== initial.wpack;
+  // що доведеться купити: скін і/або набір зброї — одна сума
+  const total = (s && !owns(s) ? s.cost : 0) + (p && !ownsPack(p) ? p.cost : 0);
+  if (total > 0) {
+    if (wallet.bal !== null && wallet.bal < total) return { text: `Не вистачає ${total - wallet.bal} 🪙`, active: false };
+    return { text: `Купити за ${total} 🪙 і вдягнути`, active: true, buy: true };
   }
+  return { text: changed ? 'Зберегти' : 'Готово', active: true };
 }
+function renderAction() {
+  const a = action(), s = tab === 'weapons' ? packById(state.wpack) : skinById(state.skin);
+  $('pill').innerHTML = s ? `<b>${s.title}</b><span class="rar" style="--rc:${rar(s)[1]}">${rar(s)[0]}</span>${tab === 'weapons' ? packTag(s) : statusTag(s)}` : '';
+  if (inTelegram) {
+    tg.MainButton.setParams({ text: a.text, is_active: a.active, color: a.active ? (tg.themeParams.button_color || '#4f8ef7') : (tg.themeParams.hint_color || '#6b7785') });
+  } else { $('saveFallback').textContent = a.text; $('saveFallback').disabled = !a.active; }
+}
+function update() { wear(state.skin); renderSkins(); renderAction(); }
+
 function save() {
-  const data = JSON.stringify({ t: 'look', skin: state.skin, color: state.color });
-  const bot = q.get('bot');
-  // запам'ятати вибір у хмарі Telegram — наступного разу Mini App відкриється з ним
+  const a = action();
+  if (!a.active) { haptic('error'); return; }
+  const changed = state.skin !== initial.skin || state.color !== initial.color || state.wpack !== initial.wpack;
+  if (!changed && !a.buy) { if (inTelegram) tg.close(); return; }
+  const data = JSON.stringify({ t: 'look', skin: state.skin, color: state.color, wpack: state.wpack });
   try { if (tg?.isVersionAtLeast?.('6.9')) tg.CloudStorage.setItem('look', data); } catch {}
-  if (inTelegram && !viaLink) { tg.sendData(data); return; } // з кнопки в приватному чаті: бот отримає web_app_data
+  if (inTelegram && !viaLink) { haptic('success'); tg.sendData(data); return; } // з кнопки в приватному чаті: бот перевірить і купить
+  const bot = q.get('bot');
   if (inTelegram && bot) {
-    // з групи: відкриваємо приватний чат з ботом із командою збереження — у групі нічого не з'являється
-    tg.openTelegramLink(`https://t.me/${bot}?start=look-${state.skin}-${state.color.slice(1)}`);
+    // з групи: приватний чат з ботом із командою збереження — у групі нічого не з'являється
+    tg.openTelegramLink(`https://t.me/${bot}?start=look-${state.skin}-${state.color.slice(1)}${state.wpack !== 'default' ? '-' + state.wpack : ''}`);
     setTimeout(() => tg.close(), 300);
     return;
   }
   $('debug').textContent = 'Поза Telegram. Бот отримав би: ' + data;
 }
 
+// ------------------------------------------------------------------ сторінки: статистика й таблиця
+const WEAPON_NAME = { sword: 'Меч', axe: 'Сокира', hammer: 'Молот', spear: 'Спис', trident: 'Тризуб', fists: 'Кулаки' };
+const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const noData = (what) => `<div class="empty-page">${what} з'явиться, коли відкриєш «🎨 Мій боєць» з кнопки в особистому чаті з ботом.<br>Там бот передає свіжі цифри.</div>`;
+function renderStats() {
+  const m = STATS?.me;
+  if (!m) { $('page-stats').innerHTML = noData('Статистика'); return; }
+  const pct = m.f ? Math.round((m.w / m.f) * 100) : 0;
+  const kpf = m.f ? (m.k / m.f).toFixed(1) : '0';
+  const place = (n) => `<div class="place ${n === 1 ? 'p1' : n <= 3 ? 'p3' : ''}">${n}</div>`;
+  $('page-stats').innerHTML = `
+    <div class="stats">
+      <div class="stat"><b>${m.f}</b><span>боїв</span></div>
+      <div class="stat"><b>${m.w}</b><span>перемог</span><small>${pct}%</small></div>
+      <div class="stat"><b>${m.k}</b><span>вбивств</span><small>${kpf} за бій</small></div>
+      <div class="stat"><b>${m.p}</b><span>очок усього</span></div>
+      <div class="stat"><b>${m.avg ?? '—'}</b><span>сер. місце</span></div>
+      <div class="stat"><b>${m.best ?? '—'}</b><span>найкраще</span></div>
+    </div>
+    <div class="lines">
+      <div class="line"><span class="k">Улюблена зброя</span><span class="v">${m.fav ? `${WEAPON_NAME[m.fav] || m.fav} · ${m.favN} ${plural(m.favN, 'бій', 'бої', 'боїв')}` : '—'}</span></div>
+      <div class="line"><span class="k">Немезида</span><span class="v">${m.nem ? `${escH(m.nem)} · ${m.nemN}×` : 'ще нема'}</span></div>
+      <div class="line"><span class="k">Останні бої</span><span class="v"><span class="places">${(m.last || []).map(place).join('') || '—'}</span></span></div>
+    </div>
+    <div class="note">Немезида — хто вбивав тебе найчастіше. Місця в останніх боях — від нового до старого.</div>`;
+}
+function renderTable() {
+  const lb = STATS?.lb;
+  if (!lb) { $('page-table').innerHTML = noData('Таблиця тижня'); return; }
+  if (!lb.length) { $('page-table').innerHTML = '<div class="empty-page">Цього тижня ще не було боїв.</div>'; return; }
+  let prev = 0, html = '';
+  for (const r of lb) {
+    if (r.r > prev + 1) html += '<div class="row gap">…</div>';
+    html += `<div class="row ${r.me ? 'me' : ''}"><div class="rk ${r.r <= 3 ? 'top' : ''}">${r.r <= 3 ? ['🥇', '🥈', '🥉'][r.r - 1] : r.r}</div>
+      <div class="nm"><i style="${r.c ? `background:${escH(r.c)}` : ''}"></i><span>${escH(r.n)}</span></div>
+      <div class="pt">${r.p}</div><div class="wn">${r.w ? '👑' + r.w : ''}</div></div>`;
+    prev = r.r;
+  }
+  const more = STATS.n > prev ? `<div class="note">і ще ${STATS.n - prev} ${plural(STATS.n - prev, 'гравець', 'гравці', 'гравців')} у таблиці</div>` : '';
+  $('page-table').innerHTML = `<div class="table">${html}</div>${more}<div class="note">Очки тижня: участь 1, кожна номінація +1, перемога ще +1. Покупки скінів таблицю не змінюють.</div>`;
+}
+let page = 'look';
+for (const b of document.querySelectorAll('.nav button')) b.onclick = () => {
+  page = b.dataset.page; haptic();
+  for (const x of document.querySelectorAll('.nav button')) x.classList.toggle('on', x === b);
+  $('page-look').hidden = page !== 'look'; $('page-stats').hidden = page !== 'stats'; $('page-table').hidden = page !== 'table';
+  if (page === 'look') resize();
+};
+
+// ------------------------------------------------------------------ старт
 if (inTelegram) {
   tg.ready(); tg.expand();
+  tg.setHeaderColor?.('bg_color');
   tg.MainButton.setText('Готово'); tg.MainButton.show(); tg.MainButton.onClick(save);
 } else {
   $('saveFallback').style.display = 'block';
   $('saveFallback').onclick = save;
 }
 resize();
-update();
 requestAnimationFrame(frame);
-// справжній боєць з гри: поки вантажиться — видно примітивного, потім підміняємо
-loadModel().then(() => {
-  if (fighter?.group) { scene.remove(fighter.group); fighter.bodyMat.dispose(); fighter.legMat.dispose(); }
-  yaw = 0.6; // модель дивиться в камеру (+Z) — трохи збоку, на три чверті
-  update();
-}).catch((e) => { console.warn('модель не завантажилась — лишається боєць з примітивів', e); });
-// відкрито з групи — поточний вигляд беремо з хмари Telegram (туди його записує «Зберегти»)
-if (inTelegram && !q.get('skin') && tg.isVersionAtLeast?.('6.9')) {
-  tg.CloudStorage.getItem('look', (err, v) => {
-    if (err || !v) return;
-    try { const d = JSON.parse(v); if (SKINS.some((s) => s.id === d.skin) && COLORS.includes(d.color)) { state.skin = initial.skin = d.skin; state.color = initial.color = d.color; update(); } } catch {}
-  });
-}
+
+(async () => {
+  // гаманець: свіжий — з посилання бота; якщо відкрито з групи — останній відомий з хмари Telegram
+  const cloud = (k) => new Promise((res) => { try { tg.CloudStorage.getItem(k, (e, v) => res(e ? null : v)); } catch { res(null); } });
+  const hasCloud = inTelegram && tg.isVersionAtLeast?.('6.9');
+  if (hasCloud) {
+    if (wallet.bal !== null) tg.CloudStorage.setItem('wallet', JSON.stringify({ bal: wallet.bal, own: [...wallet.own], week: wallet.week }));
+    else { try { const w = JSON.parse(await cloud('wallet') || 'null'); if (w) { wallet.bal = w.bal; wallet.own = new Set(w.own || []); wallet.week = w.week ?? null; } } catch {} }
+    if (STATS) { try { tg.CloudStorage.setItem('stats', q.get('d')); } catch {} }
+    else { const d = await cloud('stats'); if (d) STATS = decodeD(d); }
+    if (!q.get('skin')) { try { const d = JSON.parse(await cloud('look') || 'null'); if (d && COLORS.includes(d.color)) { state.skin = initial.skin = d.skin; state.color = initial.color = d.color; state.wpack = initial.wpack = d.wpack || 'default'; } } catch {} }
+  }
+  try { const r = await (await fetch('assets/skins/skins.json')).json(); REG = r.skins || []; PACKS = r.weaponPacks || []; } catch { REG = []; }
+  if (!skinById(state.skin) && REG.length) state.skin = initial.skin = REG[0].id;
+  if (!packById(state.wpack)) state.wpack = initial.wpack = 'default';
+  renderWallet(); renderColors(); renderSkins(); renderPacks(); renderAction(); renderStats(); renderTable();
+  try {
+    await loadFighter();
+    await usePack(state.wpack);
+    setWeapon(weaponIdx);
+    await wear(state.skin);
+    $('loading').style.opacity = 0;
+  } catch (e) { console.warn(e); $('loading').textContent = 'Не вдалося завантажити 3D — але вибір працює'; }
+  // підвантажити решту скінів заздалегідь, щоб перемикання було миттєвим
+  for (const s of REG) loadSkin(s.id);
+  for (const p of PACKS) loadPack(p.id);
+})();
 </script>
 </body>
 </html>
